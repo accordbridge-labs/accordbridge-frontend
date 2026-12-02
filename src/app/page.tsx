@@ -3,6 +3,10 @@ import { AccountId } from "@/components/account-id";
 import { WorkReview } from "@/components/work-review";
 import { ConnectionCheck } from "@/components/connection-check";
 import { TestnetEscrow } from "@/components/testnet-escrow";
+import {
+  DashboardOverview,
+  type JourneyStage,
+} from "@/components/dashboard-overview";
 
 import { useEffect, useRef, useState } from "react";
 import {
@@ -244,6 +248,14 @@ export default function Workspace() {
     (item) => item.userId === user?.id,
   );
   const bothAccepted = current?.acceptances.length === 2;
+  const journeyStage: JourneyStage =
+    !project || !current
+      ? "agree"
+      : !bothAccepted
+        ? "accept"
+        : project.fundingStarted
+          ? "deliver"
+          : "fund";
   return (
     <div className="app-shell saved-workspace">
       <a className="skip-link" href="#main">
@@ -445,6 +457,11 @@ export default function Workspace() {
             </section>
           ) : (
             <>
+              <DashboardOverview
+                name={user.name}
+                role={project?.role ?? projects[0]?.role ?? "client"}
+                stage={journeyStage}
+              />
               {!project && (
                 <>
                   <div className="page-heading">
