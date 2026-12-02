@@ -5,7 +5,12 @@ import {
   getNetworkDetails,
   signTransaction,
 } from "@stellar/freighter-api";
-import { api, Project, serviceUnavailable, submissionUncertain } from "@/lib/api";
+import {
+  api,
+  Project,
+  serviceUnavailable,
+  submissionUncertain,
+} from "@/lib/api";
 import { ConnectionCheck } from "@/components/connection-check";
 
 const TESTNET = "Test SDF Network ; September 2015";
@@ -109,7 +114,10 @@ export function TestnetEscrow({
   // cannot accidentally enable a second signed payment.
   const intentKey = `accordbridge:uncertain-testnet-intent:${project.id}`;
   const preparationKey = `accordbridge:uncertain-testnet-prepare:${project.id}`;
-  const [uncertain, setUncertain] = useState<{ id: string; hash: string } | null>(null);
+  const [uncertain, setUncertain] = useState<{
+    id: string;
+    hash: string;
+  } | null>(null);
   const [uncertainPreparation, setUncertainPreparation] = useState(false);
   const [error, setError] = useState("");
   const [message, setMessage] = useState("");
@@ -122,6 +130,15 @@ export function TestnetEscrow({
   const needsReconciliation = Boolean(uncertain || uncertainPreparation);
   const chain = status?.escrow?.state;
   const isClient = project.role === "client";
+  const myWalletLabel = isClient ? "Client wallet" : "Freelancer wallet";
+  const otherWalletLabel = isClient ? "Freelancer wallet" : "Client wallet";
+  const myWallet =
+    (isClient ? status?.clientWallet : status?.freelancerWallet) ??
+    wallet?.address ??
+    null;
+  const otherWallet = isClient
+    ? status?.freelancerWallet
+    : status?.clientWallet;
   async function refresh() {
     setStatus(await api<Status>(`/testnet/projects/${project.id}`));
     setUnavailable(false);
@@ -130,7 +147,9 @@ export function TestnetEscrow({
     try {
       const remembered = window.sessionStorage.getItem(intentKey);
       setUncertain(remembered ? JSON.parse(remembered) : null);
-      setUncertainPreparation(window.sessionStorage.getItem(preparationKey) === "1");
+      setUncertainPreparation(
+        window.sessionStorage.getItem(preparationKey) === "1",
+      );
     } catch {
       // Fail closed if browser storage is blocked or corrupt.
       setUncertainPreparation(true);
@@ -162,8 +181,8 @@ export function TestnetEscrow({
     return () => {
       active = false;
     };
-  // Work review refreshes the project without changing its ID. Reload the
-  // server's release eligibility after that change; do not infer it locally.
+    // Work review refreshes the project without changing its ID. Reload the
+    // server's release eligibility after that change; do not infer it locally.
   }, [project]);
   async function recoverStatus() {
     const [linked, state] = await Promise.all([
@@ -234,17 +253,25 @@ export function TestnetEscrow({
         setUncertainPreparation(false);
       }
       if (uncertain) {
-        const recorded = checked.intents.find((item) => item.id === uncertain.id);
-        if (recorded && ["confirmed", "failed", "expired"].includes(recorded.state)) {
+        const recorded = checked.intents.find(
+          (item) => item.id === uncertain.id,
+        );
+        if (
+          recorded &&
+          ["confirmed", "failed", "expired"].includes(recorded.state)
+        ) {
           window.sessionStorage.removeItem(intentKey);
           setUncertain(null);
         }
       }
       await onChange();
       setMessage(
-        uncertain && !checked.intents.some((item) =>
-          item.id === uncertain.id && ["confirmed", "failed", "expired"].includes(item.state),
-        )
+        uncertain &&
+          !checked.intents.some(
+            (item) =>
+              item.id === uncertain.id &&
+              ["confirmed", "failed", "expired"].includes(item.state),
+          )
           ? "The existing submission is not yet confirmed failed or settled. Do not sign again; check this same intent after the network recovers."
           : "Checked the existing transaction and contract against Stellar testnet.",
       );
@@ -349,16 +376,64 @@ export function TestnetEscrow({
               </>
             )}
           </div>
-          <div className="terms-grid">
-            <div>
-              <span>Client wallet</span>
-              <code>{status?.clientWallet ?? "Not linked yet"}</code>
+          {!wallet.address && (
+            <div className="wallet-guide" aria-label="Wallet setup steps">
+              <strong>Next step for you</strong>
+              <ol>
+                <li>
+                  <span>Install or unlock Freighter</span> — a desktop browser
+                  extension is required.
+                </li>
+                <li>
+                  <span>Select Stellar Testnet</span> — the app checks the exact
+                  network passphrase before signing.
+                </li>
+                <li>
+                  <span>Connect &amp; verify this wallet</span> — your ownership
+                  challenge is signed but never broadcast.
+                </li>
+                <li>
+                  <span>Get test XLM</span> — free Friendbot tokens pay Testnet
+                  fees; ABUSD has no monetary value.
+                </li>
+              </ol>
+              <p className="small">
+                Client and freelancer need distinct Testnet wallets. Linking
+                cannot be undone, and only standard single-key G-addresses are
+                supported.
+              </p>
             </div>
-            <div>
-              <span>Freelancer wallet</span>
-              <code>{status?.freelancerWallet ?? "Not linked yet"}</code>
+          )}
+          <div className="wallet-status-grid">
+            <div className="wallet-card">
+              <div className="wallet-card-head">
+                <span>{myWalletLabel}</span>
+                <span className={`badge ${myWallet ? "verified" : "unlinked"}`}>
+                  {myWallet ? "VERIFIED" : "NOT LINKED"}
+                </span>
+              </div>
+              <code>{myWallet ?? "Not linked yet"}</code>
+              <span className="small">Testnet · your wallet</span>
+            </div>
+            <div className="wallet-card">
+              <div className="wallet-card-head">
+                <span>{otherWalletLabel}</span>
+                <span
+                  className={`badge ${otherWallet ? "verified" : "unlinked"}`}
+                >
+                  {otherWallet ? "VERIFIED" : "NOT LINKED"}
+                </span>
+              </div>
+              <code>{otherWallet ?? "Not linked yet"}</code>
+              <span className="small">Testnet · other participant</span>
             </div>
           </div>
+          <p className="small">
+            If the extension is missing, access is denied, Freighter is on the
+            wrong network, a different account is selected, or signing is
+            cancelled, no transaction is sent. Select the verified Testnet
+            account and start the action again.
+          </p>
           <p className="small">
             Current chain status:{" "}
             <strong>
@@ -407,8 +482,8 @@ export function TestnetEscrow({
               <strong>Transaction outcome not yet reconciled</strong>
               <p>
                 The response was interrupted. A signed transaction may already
-                have reached testnet. Only use “Check transaction & chain state”;
-                do not sign, fund, release or refund again yet.
+                have reached testnet. Only use “Check transaction & chain
+                state”; do not sign, fund, release or refund again yet.
               </p>
               {uncertain && <code>{uncertain.hash}</code>}
             </div>
@@ -424,7 +499,9 @@ export function TestnetEscrow({
                     : "Interrupted submission; outcome not yet confirmed"}
                 . Check the existing transaction before another action.
               </p>
-              <code>{pending?.hash ?? uncertain?.hash ?? "Check the current intent"}</code>
+              <code>
+                {pending?.hash ?? uncertain?.hash ?? "Check the current intent"}
+              </code>
               {pending?.userId === userId &&
                 pending.state === "prepared" &&
                 !prepared &&
@@ -560,7 +637,10 @@ export function TestnetEscrow({
                     // Set the guard *before* sending; even a lost response or
                     // page refresh must not trigger a second signature.
                     const marker = { id: prepared.id, hash: prepared.hash };
-                    window.sessionStorage.setItem(intentKey, JSON.stringify(marker));
+                    window.sessionStorage.setItem(
+                      intentKey,
+                      JSON.stringify(marker),
+                    );
                     setUncertain(marker);
                     setPrepared(null);
                     const result = await api<{ state: string }>(
