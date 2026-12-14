@@ -3,19 +3,22 @@ import { AccountId } from "@/components/account-id";
 import { WorkReview } from "@/components/work-review";
 import { ConnectionCheck } from "@/components/connection-check";
 import { TestnetEscrow } from "@/components/testnet-escrow";
-import {
-  DashboardOverview,
-  type JourneyStage,
-} from "@/components/dashboard-overview";
+import { DashboardOverview } from "@/components/dashboard-overview";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import {
+  ArrowLeft,
   ArrowRight,
+  ClipboardList,
+  FileText,
   FolderKanban,
+  History,
   Link2,
   LogOut,
   Plus,
   ShieldCheck,
+  Wallet,
 } from "lucide-react";
 import {
   AgreementEditor,
@@ -43,6 +46,7 @@ export default function Workspace() {
   const [notice, setNotice] = useState("");
   const [refreshWarning, setRefreshWarning] = useState("");
   const [register, setRegister] = useState(false);
+  const [activeSection, setActiveSection] = useState("");
   const [projects, setProjects] = useState<ProjectSummary[]>([]);
   const [project, setProject] = useState<Project | null>(null);
   const [editor, setEditor] = useState<Editor | null>(null);
@@ -69,6 +73,7 @@ export default function Workspace() {
   async function loadProject(id: string, preserveEdits = false) {
     const data = await api<Project>(`/projects/${id}`);
     setProject(data);
+    setActiveSection("");
     if (!preserveEdits) {
       setEditor(null);
       setCreating(false);
@@ -248,87 +253,173 @@ export default function Workspace() {
     (item) => item.userId === user?.id,
   );
   const bothAccepted = current?.acceptances.length === 2;
-  const journeyStage: JourneyStage =
-    !project || !current
-      ? "agree"
-      : !bothAccepted
-        ? "accept"
-        : project.fundingStarted
-          ? "deliver"
-          : "fund";
+  const projectNavClass = (section: string) =>
+    `nav-item project-section-link ${activeSection === section ? "section-active" : ""}`;
+  const projectNavCurrent = (section: string) =>
+    activeSection === section ? "location" : undefined;
+  useEffect(() => {
+    const syncActiveSection = () =>
+      setActiveSection(window.location.hash.slice(1));
+    syncActiveSection();
+    window.addEventListener("hashchange", syncActiveSection);
+    return () => window.removeEventListener("hashchange", syncActiveSection);
+  }, []);
+  useEffect(() => {
+    if (!creating) return;
+    const frame = window.requestAnimationFrame(() => {
+      document
+        .querySelector<HTMLInputElement>("#project-creation input[name='title']")
+        ?.focus();
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [creating]);
   return (
     <div className="app-shell saved-workspace">
       <a className="skip-link" href="#main">
         Skip to workspace
       </a>
       <aside className="sidebar">
-        <a href="/" className="brand">
+        <Link href="/" className="brand">
           <span className="brand-symbol">
             <Link2 size={23} />
           </span>
           accordbridge.
-        </a>
+        </Link>
         <div className="workspace-label">
-          YOUR SHARED WORKSPACE<span>Accounts & agreements</span>
+          WORKSPACE
+          <span>
+            {user ? `${projects.length} saved projects` : "Accounts & agreements"}
+          </span>
         </div>
         <nav aria-label="Workspace navigation">
           <button
-            className="nav-item active"
+            className={`nav-item all-projects-link ${!project ? "active" : ""}`}
+            aria-current={!project ? "page" : undefined}
             disabled={busy}
             onClick={() => {
               setProject(null);
               setEditor(null);
               setCreating(false);
+              setActiveSection("");
               window.history.replaceState(null, "", "/");
+              window.scrollTo({ top: 0, behavior: "smooth" });
             }}
           >
-            <FolderKanban size={18} />
-            Projects
+            {project ? <ArrowLeft size={18} /> : <FolderKanban size={18} />}
+            {project ? "All projects" : "Projects"}
           </button>
-          <a className="nav-item" href="/demo">
-            Explore payment demo <ArrowRight size={16} />
-          </a>
+          {project && (
+            <>
+              <p className="nav-section-label">CURRENT PROJECT</p>
+              <a
+                className={projectNavClass("project-overview")}
+                href="#project-overview"
+                aria-current={projectNavCurrent("project-overview")}
+                onClick={() => setActiveSection("project-overview")}
+              >
+                <FolderKanban size={18} /> Overview
+              </a>
+              <a
+                className={projectNavClass("agreement")}
+                href="#agreement"
+                aria-current={projectNavCurrent("agreement")}
+                onClick={() => setActiveSection("agreement")}
+              >
+                <FileText size={18} /> Agreement
+              </a>
+              {current && (
+                <>
+                  <a
+                    className={projectNavClass("deliverables")}
+                    href="#deliverables"
+                    aria-current={projectNavCurrent("deliverables")}
+                    onClick={() => setActiveSection("deliverables")}
+                  >
+                    <ClipboardList size={18} /> Deliverables & review
+                  </a>
+                  <a
+                    className={projectNavClass("escrow")}
+                    href="#escrow"
+                    aria-current={projectNavCurrent("escrow")}
+                    onClick={() => setActiveSection("escrow")}
+                  >
+                    <Wallet size={18} /> Testnet escrow
+                  </a>
+                </>
+              )}
+              {project.versions.length > 1 && (
+                <a
+                  className={projectNavClass("history")}
+                  href="#history"
+                  aria-current={projectNavCurrent("history")}
+                  onClick={() => setActiveSection("history")}
+                >
+                  <History size={18} /> Version history
+                </a>
+              )}
+            </>
+          )}
+          {!project && user && (
+            <a className="nav-item partner-account-link" href="#partner-connection">
+              <Link2 size={17} /> Partner account ID
+            </a>
+          )}
+          <Link className="nav-item payment-demo-link" href="/demo">
+            <ArrowRight size={17} /> Payment demo
+          </Link>
         </nav>
         <div className="sidebar-bottom">
           <div className="trust-note">
             <ShieldCheck size={23} />
-            <strong>One agreement. Two participants.</strong>
-            <p>Your account controls which projects you can open and accept.</p>
+            <strong>Clear terms. Shared progress.</strong>
+            <p>ABUSD is a testnet token with no monetary value.</p>
           </div>
         </div>
       </aside>
       <div className="main-shell">
         <header className="topbar">
-          <span className="breadcrumbs">
-            Workspace / {project ? "Agreement" : "Projects"}
-          </span>
-          {user && (
-            <div className="button-row">
-              <span className="account-name">{user.name}</span>
-              <button
-                className="secondary"
-                disabled={busy}
-                onClick={() =>
-                  run(async () => {
-                    await api("/auth/logout", "POST");
-                    setUser(null);
-                    setProjects([]);
-                    setProject(null);
-                    setEditor(null);
-                    setCreating(false);
-                    window.history.replaceState(null, "", "/");
-                  })
-                }
-              >
-                <LogOut size={14} />
-                Sign out
-              </button>
-            </div>
-          )}
+          <div className="breadcrumbs">
+            <span>Workspace</span> /{" "}
+            <strong>{project ? "Project" : "Projects"}</strong>
+          </div>
+          <div className="topbar-actions">
+            <span className="network">
+              <span aria-hidden="true" /> Testnet · sample tokens
+            </span>
+            {user && (
+              <div className="button-row">
+                <span className="account-name">{user.name}</span>
+                <button
+                  className="secondary"
+                  disabled={busy}
+                  onClick={() =>
+                    run(async () => {
+                      await api("/auth/logout", "POST");
+                      setUser(null);
+                      setProjects([]);
+                      setProject(null);
+                      setEditor(null);
+                      setCreating(false);
+                      setActiveSection("");
+                      window.history.replaceState(null, "", "/");
+                    })
+                  }
+                >
+                  <LogOut size={14} />
+                  Sign out
+                </button>
+              </div>
+            )}
+          </div>
         </header>
         <div className="demo-bar">
-          <strong>Development workspace · testnet tokens only</strong>
-          <span>Agreements are saved to your account</span>
+          <div>
+            <span className="demo-tag">TESTNET</span>
+            <strong>Development workspace</strong>
+          </div>
+          <span>
+            Agreements are saved to your account · tokens have no monetary value
+          </span>
         </div>
         <main id="main">
           {busy && (
@@ -457,21 +548,17 @@ export default function Workspace() {
             </section>
           ) : (
             <>
-              <DashboardOverview
-                name={user.name}
-                role={project?.role ?? projects[0]?.role ?? "client"}
-                stage={journeyStage}
-              />
               {!project && (
                 <>
-                  <div className="page-heading">
+                  <div className="page-heading" id="overview">
                     <div>
                       <span className="eyebrow">
-                        AGREEMENTS THAT STAY WITH YOU
+                        SHARED PROJECT WORKSPACE
                       </span>
                       <h1>Your projects, {user.name}.</h1>
                       <p>
-                        Define the work together. Keep every accepted version.
+                        Open an agreement, follow delivery, and keep each
+                        milestone in context.
                       </p>
                     </div>
                     <button
@@ -483,8 +570,24 @@ export default function Workspace() {
                       New project
                     </button>
                   </div>
-                  <section className="panel account-card">
-                    <h2>Connect with your project partner</h2>
+                  {projects.length === 0 && (
+                    <DashboardOverview
+                      name={user.name}
+                      role="partner"
+                      stage="agree"
+                    />
+                  )}
+                  <section
+                    className="panel account-card"
+                    id="partner-connection"
+                  >
+                    <div className="section-heading">
+                      <div>
+                        <span className="eyebrow">PARTNER CONNECTION</span>
+                        <h2>Connect with your project partner</h2>
+                      </div>
+                      <Link2 size={18} aria-hidden="true" />
+                    </div>
                     <p>
                       Ask your partner to create an account and share their
                       account ID. You choose their ID when creating a project;
@@ -493,7 +596,10 @@ export default function Workspace() {
                     <AccountId key={user.id} id={user.id} />
                   </section>
                   {creating && (
-                    <section className="panel auth-card create-project">
+                    <section
+                      className="panel auth-card create-project"
+                      id="project-creation"
+                    >
                       <h2>Create a shared project</h2>
                       <form
                         onSubmit={(event) => {
@@ -516,6 +622,7 @@ export default function Workspace() {
                             const created = await loadProject(result.id);
                             setEditor(created.draft);
                             await refreshList();
+                            window.scrollTo({ top: 0, behavior: "smooth" });
                           });
                         }}
                       >
@@ -565,7 +672,7 @@ export default function Workspace() {
                       </form>
                     </section>
                   )}
-                  <section className="panel project-list">
+                  <section className="panel project-list" id="projects">
                     <div className="section-heading">
                       <h2>
                         Your projects{" "}
@@ -596,6 +703,7 @@ export default function Workspace() {
                           onClick={() =>
                             run(async () => {
                               await loadProject(item.id);
+                              window.scrollTo({ top: 0, behavior: "smooth" });
                             })
                           }
                         >
@@ -624,7 +732,7 @@ export default function Workspace() {
               )}
               {project && (
                 <>
-                  <div className="page-heading">
+                  <div className="page-heading" id="project-overview">
                     <div>
                       <span className="eyebrow">
                         {project.client.name} × {project.freelancer.name}
@@ -635,8 +743,9 @@ export default function Workspace() {
                           "Project agreement"}
                       </h1>
                       <p>
-                        You are the {project.role}. Only you can record your
-                        acceptance.
+                        {project.role === "client"
+                          ? "You are the client. Review terms, work, and milestone funding below."
+                          : "You are the freelancer. Review terms, share delivery, and track settlement below."}
                       </p>
                     </div>
                     <button
@@ -652,7 +761,7 @@ export default function Workspace() {
                     </button>
                   </div>
                   {!editor && (
-                    <section className="panel agreement-review">
+                    <section className="panel agreement-review" id="agreement">
                       <div className="section-heading">
                         <h2>
                           {current
@@ -805,7 +914,11 @@ export default function Workspace() {
                           </button>
                         </p>
                       )}
-                      <fieldset className="editor-shell" disabled={busy}>
+                      <fieldset
+                        className="editor-shell"
+                        id="agreement"
+                        disabled={busy}
+                      >
                         <AgreementEditor
                           draft={editor.agreement}
                           onChange={(agreement) =>
@@ -828,15 +941,17 @@ export default function Workspace() {
                     />
                   )}
                   {current && (
-                    <TestnetEscrow
-                      key={project.id}
-                      project={project}
-                      userId={user.id}
-                      onChange={() => loadProject(project.id)}
-                    />
+                    <div id="escrow">
+                      <TestnetEscrow
+                        key={project.id}
+                        project={project}
+                        userId={user.id}
+                        onChange={() => loadProject(project.id)}
+                      />
+                    </div>
                   )}
                   {project.versions.length > 1 && (
-                    <section className="panel agreement-review">
+                    <section className="panel agreement-review" id="history">
                       <h2>Previous versions</h2>
                       {project.versions
                         .filter(
