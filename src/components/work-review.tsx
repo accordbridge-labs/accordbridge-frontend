@@ -100,6 +100,7 @@ export function WorkReview({
   return (
     <section
       className="panel agreement-review work-review"
+      id="deliverables"
       aria-labelledby="work-title"
     >
       <div className="section-heading">

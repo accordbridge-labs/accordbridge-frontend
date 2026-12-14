@@ -32,9 +32,13 @@ const stages: { id: JourneyStage; label: string; description: string }[] = [
 
 function nextAction(role: string, stage: JourneyStage) {
   if (stage === "agree") {
-    return role === "client"
-      ? "Create a project with your freelancer's account ID, then write the agreement and publish a version."
-      : "Share your account ID with the client. Once they publish an agreement, you can accept the same version.";
+    if (role === "client") {
+      return "Create a project with your freelancer's account ID, then write the agreement and publish a version.";
+    }
+    if (role === "freelancer") {
+      return "Share your account ID with the client. Once they publish an agreement, you can accept the same version.";
+    }
+    return "Share your account ID with your partner, then create a project together to agree on the work.";
   }
   if (stage === "accept") {
     return role === "client"
@@ -72,22 +76,19 @@ export function DashboardOverview({
 }) {
   const currentIndex = stages.findIndex((item) => item.id === stage);
   return (
-    <section className="panel overview-card" aria-label="Why AccordBridge">
+    <section className="panel overview-card" aria-label="Project journey">
       <div className="section-heading">
         <div>
-          <span className="eyebrow">WHY ACCORDBRIDGE</span>
+          <span className="eyebrow">A CLEAR PATH FOR EVERY PROJECT</span>
           <h2 id="overview-title">
-            Clear agreements. Funded milestones. One shared view.
+            From agreed scope to completed milestone.
           </h2>
         </div>
-        <span className="badge warning">Testnet · valueless tokens</span>
+        <span className="badge warning">Testnet · no monetary value</span>
       </div>
       <p>
-        Freelancers and clients who already know each other use AccordBridge to
-        freeze the agreed scope, keep every accepted version, fund a first
-        milestone, submit and review work, and settle with an explicit wallet
-        action. The chain holds the tokens; this workspace holds the agreement
-        and delivery history.
+        Agree on the work together, then track each milestone through funding,
+        delivery, review, and settlement.
       </p>
       <ol className="journey" aria-label="Project journey">
         {stages.map((item, index) => (
@@ -114,17 +115,18 @@ export function DashboardOverview({
       <div className="overview-next">
         <div>
           <strong>
-            {name}, your next step as the {role}
+            {role === "partner"
+              ? `${name}, start by connecting with your partner`
+              : `${name}, your next step as the ${role}`}
           </strong>
           <p>{nextAction(role, stage)}</p>
         </div>
         <ArrowRight size={18} aria-hidden="true" />
       </div>
-      <p className="small">
-        This is a development prototype. ABUSD has no monetary value, work
-        approval in the app is not a contract-enforced condition, and no real
-        money moves here. Check the live chain state before treating any step as
-        settled.
+      <p className="small policy-note">
+        Development prototype. ABUSD has no monetary value. Work approval does
+        not release funds; verify the testnet transaction before treating a
+        milestone as settled.
       </p>
     </section>
   );
